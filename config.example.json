@@ -1,0 +1,5 @@
+{
+  "anthropic_api_key": "sk-ant-...",
+  "weekly_budget": 75.00,
+  "vault_path": "/path/to/your/obsidian/vault"
+}

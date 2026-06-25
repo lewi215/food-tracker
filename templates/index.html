@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Food Tracker</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #0f0f0f; color: #e8e8e8;
+  min-height: 100vh; padding-bottom: 5rem;
+}
+
+/* ── Budget header ── */
+.budget-header {
+  background: #141414; padding: 1rem 1rem 0.75rem;
+  border-bottom: 1px solid #222; position: sticky; top: 0; z-index: 20;
+}
+.budget-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.45rem; }
+.spent { font-size: 1.4rem; font-weight: 700; }
+.of { font-size: 0.8rem; color: #555; }
+.left { font-size: 0.95rem; font-weight: 600; color: #4ade80; }
+.left.warn { color: #fbbf24; } .left.over { color: #f87171; }
+.bar-track { height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; background: #4ade80; transition: width 0.35s; }
+.bar-fill.warn { background: #fbbf24; } .bar-fill.over { background: #f87171; }
+
+/* ── Bottom nav ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: #141414; border-top: 1px solid #222;
+  display: flex; z-index: 20;
+}
+.nav-btn {
+  flex: 1; padding: 0.65rem 0; border: none; background: none;
+  color: #555; font-size: 0.7rem; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+}
+.nav-btn .icon { font-size: 1.3rem; }
+.nav-btn.active { color: #4ade80; }
+
+/* ── Panels ── */
+.panel { display: none; padding: 1rem; }
+.panel.active { display: block; }
+
+/* ── Forms ── */
+.form-group { margin-bottom: 0.7rem; }
+label { display: block; font-size: 0.7rem; color: #666; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.07em; }
+input[type=text], input[type=number], select, textarea {
+  width: 100%; background: #1a1a1a; border: 1px solid #2a2a2a;
+  border-radius: 10px; color: #e8e8e8; font-size: 0.95rem;
+  padding: 0.6rem 0.8rem; -webkit-appearance: none;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: #4ade80; }
+textarea { resize: none; height: 3rem; }
+.row { display: flex; gap: 0.5rem; }
+.row .form-group { flex: 1; }
+.btn-primary {
+  width: 100%; padding: 0.75rem; background: #4ade80; color: #0f0f0f;
+  border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 0.2rem;
+}
+.btn-primary:active { opacity: 0.8; }
+.btn-secondary {
+  flex: 1; padding: 0.6rem; background: #1a1a1a; color: #aaa;
+  border: 1px solid #2a2a2a; border-radius: 10px; font-size: 0.85rem; cursor: pointer;
+}
+.btn-secondary.active-sel { border-color: #4ade80; color: #4ade80; }
+
+/* ── Cards / entries ── */
+.card {
+  background: #1a1a1a; border-radius: 12px; padding: 0.75rem 0.8rem;
+  margin-bottom: 0.5rem;
+}
+.card-row { display: flex; justify-content: space-between; align-items: center; }
+.card-name { font-size: 0.95rem; font-weight: 500; }
+.card-sub { font-size: 0.75rem; color: #666; margin-top: 0.15rem; }
+.card-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; margin-left: 0.5rem; }
+.badge { font-size: 0.8rem; font-weight: 600; color: #4ade80; white-space: nowrap; }
+.badge.warn { color: #fbbf24; } .badge.empty { color: #f87171; }
+.del-btn { background: none; border: none; color: #333; font-size: 1.2rem; cursor: pointer; padding: 0 0.1rem; line-height: 1; }
+.del-btn:active { color: #f87171; }
+
+/* ── Portion bar ── */
+.portion-bar { height: 4px; background: #222; border-radius: 2px; margin-top: 0.4rem; overflow: hidden; }
+.portion-fill { height: 100%; border-radius: 2px; background: #4ade80; transition: width 0.3s; }
+.portion-fill.warn { background: #fbbf24; } .portion-fill.empty { background: #f87171; }
+.use-btn {
+  padding: 0.25rem 0.6rem; background: #222; border: 1px solid #333;
+  border-radius: 6px; color: #aaa; font-size: 0.75rem; cursor: pointer; white-space: nowrap;
+}
+.use-btn:active { background: #2a2a2a; }
+
+/* ── Snap tab ── */
+.snap-zone {
+  border: 2px dashed #2a2a2a; border-radius: 16px;
+  padding: 2.5rem 1rem; text-align: center; cursor: pointer;
+  position: relative; margin-bottom: 1rem; transition: border-color 0.2s;
+}
+.snap-zone:active { border-color: #4ade80; }
+.snap-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.snap-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+.snap-label { color: #555; font-size: 0.85rem; }
+#preview-img { width: 100%; border-radius: 12px; margin-bottom: 1rem; display: none; max-height: 240px; object-fit: cover; }
+
+.type-toggle { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+
+/* ── AI result ── */
+.ai-result { background: #1a1a1a; border-radius: 12px; padding: 0.9rem; margin-bottom: 0.75rem; }
+.ai-desc { font-size: 0.85rem; color: #888; margin-bottom: 0.6rem; }
+.ai-item { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid #222; }
+.ai-item:last-child { border-bottom: none; }
+.ai-item-name { font-size: 0.9rem; }
+.ai-item-detail { font-size: 0.75rem; color: #666; }
+.ai-item-badge { font-size: 0.8rem; color: #4ade80; font-weight: 600; }
+
+/* ── Recipes ── */
+.recipe-card { background: #1a1a1a; border-radius: 12px; padding: 0.9rem; margin-bottom: 0.75rem; }
+.recipe-name { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
+.recipe-uses { font-size: 0.75rem; color: #888; margin-bottom: 0.5rem; }
+.recipe-uses span { background: #222; border-radius: 4px; padding: 0.1rem 0.4rem; margin-right: 0.3rem; display: inline-block; margin-bottom: 0.2rem; }
+.recipe-steps { padding-left: 1.1rem; }
+.recipe-steps li { font-size: 0.85rem; color: #ccc; margin-bottom: 0.3rem; line-height: 1.4; }
+.recipe-note { font-size: 0.75rem; color: #555; margin-top: 0.5rem; font-style: italic; }
+
+.section-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: #444; margin: 1rem 0 0.5rem; }
+.empty { color: #444; font-size: 0.85rem; text-align: center; padding: 2rem 0; }
+.day-label { font-size: 0.7rem; color: #444; text-transform: uppercase; letter-spacing: 0.08em; margin: 0.75rem 0 0.35rem; }
+
+.spinner { text-align: center; padding: 2rem; color: #555; font-size: 0.9rem; }
+.error-msg { background: #2a1515; color: #f87171; border-radius: 10px; padding: 0.75rem; font-size: 0.85rem; margin-bottom: 0.75rem; }
+
+.toast {
+  position: fixed; bottom: 5.5rem; left: 50%; transform: translateX(-50%) translateY(3rem);
+  background: #4ade80; color: #0f0f0f; padding: 0.45rem 1.2rem;
+  border-radius: 20px; font-weight: 600; font-size: 0.85rem;
+  transition: transform 0.2s; pointer-events: none; z-index: 99; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="budget-header">
+  <div class="budget-row">
+    <span class="spent" id="spent">$0.00</span>
+    <span class="of">of ${{ budget|int }} this week</span>
+    <span class="left" id="left">${{ budget|int }}.00 left</span>
+  </div>
+  <div class="bar-track"><div class="bar-fill" id="bar" style="width:0%"></div></div>
+</div>
+
+<!-- SNAP TAB -->
+<div class="panel active" id="tab-snap">
+  <div class="type-toggle">
+    <button class="btn-secondary active-sel" id="tog-groceries" onclick="setSnapType('groceries')">Groceries I bought</button>
+    <button class="btn-secondary" id="tog-meal" onclick="setSnapType('meal')">Meal I'm eating</button>
+  </div>
+
+  <div class="snap-zone" onclick="document.getElementById('cam-input').click()">
+    <input type="file" id="cam-input" accept="image/*" capture="environment" onchange="onPhoto(event)">
+    <div class="snap-icon">📷</div>
+    <div class="snap-label">Tap to take a photo</div>
+  </div>
+
+  <img id="preview-img" alt="preview">
+  <div id="snap-result"></div>
+  <div id="snap-actions"></div>
+</div>
+
+<!-- PANTRY TAB -->
+<div class="panel" id="tab-pantry">
+  <div id="pantry-list"></div>
+
+  <div class="section-label">Add manually</div>
+  <div class="form-group">
+    <label>Item</label>
+    <input type="text" id="p-name" placeholder="e.g. Chicken breast" autocomplete="off">
+  </div>
+  <div class="row">
+    <div class="form-group">
+      <label>Qty</label>
+      <input type="number" id="p-qty" placeholder="4" min="0.1" step="0.1" inputmode="decimal">
+    </div>
+    <div class="form-group">
+      <label>Unit</label>
+      <input type="text" id="p-unit" placeholder="pieces / lbs" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Portions</label>
+      <input type="number" id="p-portions" placeholder="4" min="1" inputmode="numeric">
+    </div>
+  </div>
+  <div class="row">
+    <div class="form-group">
+      <label>Cost ($)</label>
+      <input type="number" id="p-cost" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+    </div>
+    <div class="form-group">
+      <label>Notes</label>
+      <input type="text" id="p-notes" placeholder="optional" autocomplete="off">
+    </div>
+  </div>
+  <button class="btn-primary" onclick="addPantryManual()">Add to Pantry</button>
+
+  <div class="section-label" style="margin-top:1.25rem">Recipes from what you have</div>
+  <button class="btn-secondary" style="width:100%; padding:0.65rem" onclick="loadRecipes()">Suggest recipes →</button>
+  <div id="recipes-result" style="margin-top:0.75rem"></div>
+</div>
+
+<!-- MEALS TAB -->
+<div class="panel" id="tab-meals">
+  <div class="form-group">
+    <label>Meal</label>
+    <select id="meal-type">
+      <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>What I ate</label>
+    <input type="text" id="meal-desc" placeholder="e.g. Rice, chicken, broccoli" autocomplete="off">
+  </div>
+  <button class="btn-primary" onclick="addMealManual()">Log Meal</button>
+
+  <div class="section-label">Today</div>
+  <div id="today-meals"></div>
+</div>
+
+<!-- BUDGET TAB -->
+<div class="panel" id="tab-budget">
+  <div class="section-label">This week's purchases</div>
+  <div id="week-purchases"></div>
+  <div class="card" style="margin-top:0.5rem">
+    <div class="card-row">
+      <span style="color:#888; font-size:0.85rem">Total spent</span>
+      <span class="badge" id="week-total">$0.00</span>
+    </div>
+    <div class="card-row" style="margin-top:0.25rem">
+      <span style="color:#888; font-size:0.85rem">Remaining</span>
+      <span class="badge" id="week-remaining">$0.00</span>
+    </div>
+  </div>
+
+  <div class="section-label" style="margin-top:1rem">Log a purchase</div>
+  <div class="form-group">
+    <label>Item</label>
+    <input type="text" id="buy-item" placeholder="e.g. Chicken breast" autocomplete="off">
+  </div>
+  <div class="row">
+    <div class="form-group">
+      <label>Cost ($)</label>
+      <input type="number" id="buy-cost" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+    </div>
+    <div class="form-group">
+      <label>Store</label>
+      <input type="text" id="buy-store" placeholder="optional" autocomplete="off">
+    </div>
+  </div>
+  <button class="btn-primary" onclick="addPurchase()">Add Purchase</button>
+</div>
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-snap" onclick="showTab('snap')">
+    <span class="icon">📷</span><span>Snap</span>
+  </button>
+  <button class="nav-btn" id="nav-pantry" onclick="showTab('pantry')">
+    <span class="icon">🧺</span><span>Pantry</span>
+  </button>
+  <button class="nav-btn" id="nav-meals" onclick="showTab('meals')">
+    <span class="icon">🍽️</span><span>Meals</span>
+  </button>
+  <button class="nav-btn" id="nav-budget" onclick="showTab('budget')">
+    <span class="icon">💰</span><span>Budget</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const BUDGET = {{ budget }};
+let snapType = 'groceries';
+let lastAnalysis = null;
+
+// ── Nav ──────────────────────────────────────────────────────────────
+function showTab(name) {
+  ['snap','pantry','meals','budget'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('active', t === name);
+    document.getElementById('nav-' + t).classList.toggle('active', t === name);
+  });
+  if (name === 'pantry') loadPantry();
+  if (name === 'meals') loadTodayMeals();
+  if (name === 'budget') loadBudget();
+}
+
+// ── Budget bar ───────────────────────────────────────────────────────
+function updateBudget(spent, remaining) {
+  const pct = Math.min((spent / BUDGET) * 100, 100);
+  const cls = pct >= 100 ? 'over' : pct >= 75 ? 'warn' : '';
+  document.getElementById('spent').textContent = `$${spent.toFixed(2)}`;
+  const leftEl = document.getElementById('left');
+  leftEl.textContent = remaining >= 0 ? `$${remaining.toFixed(2)} left` : `-$${Math.abs(remaining).toFixed(2)} over`;
+  leftEl.className = 'left' + (cls ? ' ' + cls : '');
+  const bar = document.getElementById('bar');
+  bar.style.width = pct + '%';
+  bar.className = 'bar-fill' + (cls ? ' ' + cls : '');
+}
+
+// ── Toast ────────────────────────────────────────────────────────────
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// ── Snap tab ─────────────────────────────────────────────────────────
+function setSnapType(type) {
+  snapType = type;
+  document.getElementById('tog-groceries').classList.toggle('active-sel', type === 'groceries');
+  document.getElementById('tog-meal').classList.toggle('active-sel', type === 'meal');
+}
+
+async function onPhoto(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const preview = document.getElementById('preview-img');
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = 'block';
+  document.getElementById('snap-result').innerHTML = '<div class="spinner">Analyzing photo...</div>';
+  document.getElementById('snap-actions').innerHTML = '';
+
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({image: e.target.result})
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      lastAnalysis = data;
+      renderAnalysis(data);
+    } catch (err) {
+      document.getElementById('snap-result').innerHTML = `<div class="error-msg">Error: ${esc(err.message)}</div>`;
+    }
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function renderAnalysis(data) {
+  const resultEl = document.getElementById('snap-result');
+  const actionsEl = document.getElementById('snap-actions');
+  const isGroceries = data.type === 'groceries';
+
+  let html = `<div class="ai-result">`;
+  html += `<div class="ai-desc">${esc(data.description)}</div>`;
+  data.items.forEach(item => {
+    html += `<div class="ai-item">
+      <div>
+        <div class="ai-item-name">${esc(item.name)}</div>
+        <div class="ai-item-detail">${item.quantity} ${esc(item.unit)}${item.notes ? ' · ' + esc(item.notes) : ''}</div>
+      </div>
+      <div class="ai-item-badge">${item.estimated_portions} portion${item.estimated_portions !== 1 ? 's' : ''}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  resultEl.innerHTML = html;
+
+  if (isGroceries) {
+    actionsEl.innerHTML = `
+      <div class="form-group" style="margin-top:0.5rem">
+        <label>Total cost of this haul ($)</label>
+        <input type="number" id="snap-cost" placeholder="0.00" min="0" step="0.01" inputmode="decimal" value="">
+      </div>
+      <button class="btn-primary" onclick="confirmGroceries()">Add to Pantry & Budget</button>`;
+  } else {
+    actionsEl.innerHTML = `
+      <div class="form-group" style="margin-top:0.5rem">
+        <label>Meal type</label>
+        <select id="snap-meal-type">
+          <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="confirmMeal()">Log This Meal</button>`;
+  }
+}
+
+async function confirmGroceries() {
+  if (!lastAnalysis) return;
+  const cost = parseFloat(document.getElementById('snap-cost').value) || 0;
+  const today = new Date().toISOString().split('T')[0];
+
+  const totalPortions = lastAnalysis.items.reduce((s, i) => s + i.estimated_portions, 0);
+  const costPerPortionGroup = totalPortions > 0 ? cost / lastAnalysis.items.length : 0;
+
+  for (const item of lastAnalysis.items) {
+    const itemCost = lastAnalysis.items.length > 1 ? (item.estimated_portions / totalPortions) * cost : cost;
+    await fetch('/api/pantry', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: item.name, quantity: item.quantity, unit: item.unit,
+        total_portions: item.estimated_portions,
+        cost: parseFloat(itemCost.toFixed(2)),
+        notes: item.notes || ''
+      })
+    });
+  }
+
+  if (cost > 0) {
+    const desc = lastAnalysis.items.map(i => i.name).join(', ');
+    await fetch('/api/purchase', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({item: desc, cost, day: today})
+    });
+  }
+
+  resetSnap();
+  const w = await (await fetch('/api/week')).json();
+  updateBudget(w.spent, w.remaining);
+  toast('Added to pantry!');
+}
+
+async function confirmMeal() {
+  if (!lastAnalysis) return;
+  const mealType = document.getElementById('snap-meal-type').value;
+  const desc = lastAnalysis.items.map(i => i.name).join(', ');
+  await fetch('/api/meal', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({meal_type: mealType, description: desc})
+  });
+  resetSnap();
+  toast('Meal logged!');
+}
+
+function resetSnap() {
+  document.getElementById('preview-img').style.display = 'none';
+  document.getElementById('snap-result').innerHTML = '';
+  document.getElementById('snap-actions').innerHTML = '';
+  lastAnalysis = null;
+}
+
+// ── Pantry ───────────────────────────────────────────────────────────
+async function loadPantry() {
+  const items = await (await fetch('/api/pantry')).json();
+  const el = document.getElementById('pantry-list');
+  if (items.length === 0) { el.innerHTML = '<div class="empty">Pantry is empty — snap some groceries!</div>'; return; }
+
+  el.innerHTML = items.map(i => {
+    const used = i.used_portions, total = i.total_portions;
+    const remaining = total - used;
+    const pct = total > 0 ? Math.round((remaining / total) * 100) : 0;
+    const cls = remaining === 0 ? 'empty' : pct <= 33 ? 'warn' : '';
+    return `<div class="card">
+      <div class="card-row">
+        <div>
+          <div class="card-name">${esc(i.name)}</div>
+          <div class="card-sub">${i.quantity} ${esc(i.unit)}${i.cost ? ' · $' + i.cost.toFixed(2) : ''}${i.notes ? ' · ' + esc(i.notes) : ''}</div>
+        </div>
+        <div class="card-right">
+          <span class="badge ${cls}">${remaining}/${total} left</span>
+          ${remaining > 0 ? `<button class="use-btn" onclick="usePortion(${i.id})">Use 1</button>` : ''}
+          <button class="del-btn" onclick="deletePantry(${i.id})">×</button>
+        </div>
+      </div>
+      <div class="portion-bar"><div class="portion-fill ${cls}" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+async function usePortion(id) {
+  await fetch(`/api/pantry/${id}/use`, {method: 'POST'});
+  loadPantry();
+  toast('Portion used');
+}
+
+async function deletePantry(id) {
+  await fetch(`/api/pantry/${id}`, {method: 'DELETE'});
+  loadPantry();
+}
+
+async function addPantryManual() {
+  const name = document.getElementById('p-name').value.trim();
+  const qty = parseFloat(document.getElementById('p-qty').value);
+  const unit = document.getElementById('p-unit').value.trim();
+  const portions = parseInt(document.getElementById('p-portions').value);
+  const cost = parseFloat(document.getElementById('p-cost').value) || null;
+  const notes = document.getElementById('p-notes').value.trim();
+  if (!name || !unit || isNaN(qty) || isNaN(portions)) return;
+
+  await fetch('/api/pantry', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name, quantity: qty, unit, total_portions: portions, cost, notes})
+  });
+  ['p-name','p-qty','p-unit','p-portions','p-cost','p-notes'].forEach(id => document.getElementById(id).value = '');
+  toast('Added!');
+  loadPantry();
+}
+
+async function loadRecipes() {
+  const el = document.getElementById('recipes-result');
+  el.innerHTML = '<div class="spinner">Thinking up recipes...</div>';
+  const data = await (await fetch('/api/recipes')).json();
+
+  if (data.error) { el.innerHTML = `<div class="error-msg">${esc(data.error)}</div>`; return; }
+  if (!data.recipes || data.recipes.length === 0) { el.innerHTML = `<div class="empty">${data.message || 'No recipes found'}</div>`; return; }
+
+  el.innerHTML = data.recipes.map(r => `
+    <div class="recipe-card">
+      <div class="recipe-name">${esc(r.name)}</div>
+      <div class="recipe-uses">${(r.uses || []).map(u => `<span>${esc(u)}</span>`).join('')}</div>
+      <ol class="recipe-steps">${(r.steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+      ${r.note ? `<div class="recipe-note">${esc(r.note)}</div>` : ''}
+    </div>`).join('');
+}
+
+// ── Meals ────────────────────────────────────────────────────────────
+async function loadTodayMeals() {
+  const data = await (await fetch('/api/today')).json();
+  const el = document.getElementById('today-meals');
+  if (data.meals.length === 0) { el.innerHTML = '<div class="empty">No meals logged today</div>'; return; }
+  el.innerHTML = data.meals.map(m => `
+    <div class="card">
+      <div class="card-row">
+        <div>
+          <div class="card-name">${esc(m.description)}</div>
+          <div class="card-sub">${esc(m.meal_type)}</div>
+        </div>
+        <button class="del-btn" onclick="deleteMeal(${m.id})">×</button>
+      </div>
+    </div>`).join('');
+}
+
+async function addMealManual() {
+  const type = document.getElementById('meal-type').value;
+  const desc = document.getElementById('meal-desc').value.trim();
+  if (!desc) return;
+  await fetch('/api/meal', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({meal_type: type, description: desc})
+  });
+  document.getElementById('meal-desc').value = '';
+  toast('Logged!');
+  loadTodayMeals();
+}
+
+async function deleteMeal(id) {
+  await fetch(`/api/meal/${id}`, {method: 'DELETE'});
+  loadTodayMeals();
+}
+
+// ── Budget ───────────────────────────────────────────────────────────
+async function loadBudget() {
+  const data = await (await fetch('/api/week')).json();
+  updateBudget(data.spent, data.remaining);
+  document.getElementById('week-total').textContent = `$${data.spent.toFixed(2)}`;
+  const remEl = document.getElementById('week-remaining');
+  remEl.textContent = data.remaining >= 0 ? `$${data.remaining.toFixed(2)}` : `-$${Math.abs(data.remaining).toFixed(2)}`;
+  remEl.className = 'badge' + (data.remaining < 0 ? ' empty' : data.remaining < 20 ? ' warn' : '');
+
+  const byDay = {};
+  data.purchases.forEach(p => (byDay[p.day] = byDay[p.day] || []).push(p));
+  const el = document.getElementById('week-purchases');
+  if (data.purchases.length === 0) { el.innerHTML = '<div class="empty">No purchases yet this week</div>'; return; }
+  el.innerHTML = Object.entries(byDay).map(([day, items]) => `
+    <div class="day-label">${fmtDay(day)}</div>
+    ${items.map(p => `<div class="card">
+      <div class="card-row">
+        <div>
+          <div class="card-name">${esc(p.item)}</div>
+          ${p.store ? `<div class="card-sub">${esc(p.store)}</div>` : ''}
+        </div>
+        <div class="card-right">
+          <span class="badge">$${p.cost.toFixed(2)}</span>
+          <button class="del-btn" onclick="deletePurchase(${p.id})">×</button>
+        </div>
+      </div>
+    </div>`).join('')}`).join('');
+}
+
+async function addPurchase() {
+  const item = document.getElementById('buy-item').value.trim();
+  const cost = parseFloat(document.getElementById('buy-cost').value);
+  const store = document.getElementById('buy-store').value.trim();
+  if (!item || isNaN(cost) || cost <= 0) return;
+  await fetch('/api/purchase', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({item, cost, store})
+  });
+  ['buy-item','buy-cost','buy-store'].forEach(id => document.getElementById(id).value = '');
+  toast('Added!');
+  loadBudget();
+}
+
+async function deletePurchase(id) {
+  await fetch(`/api/purchase/${id}`, {method: 'DELETE'});
+  loadBudget();
+}
+
+// ── Utils ────────────────────────────────────────────────────────────
+function fmtDay(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  const today = new Date(); today.setHours(12,0,0,0);
+  const diff = Math.round((today - d) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'});
+}
+
+function esc(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Init ─────────────────────────────────────────────────────────────
+(async () => {
+  const w = await (await fetch('/api/week')).json();
+  updateBudget(w.spent, w.remaining);
+})();
+</script>
+</body>
+</html>
